@@ -742,10 +742,13 @@ function applyCfg(c){
   $('#brand').textContent=CONFIG.nama;document.title=CONFIG.nama+' - Katalog Papan Reklame';renderFoot();
 }
 async function loadPublic(){
-  let j;
-  try{const r=await fetch(CONFIG.api+'?action=boards');j=await r.json()}
-  catch(e){throw new Error('Tidak bisa terhubung ke server. Periksa koneksi internet.')}
-  if(!j.ok)throw new Error(j.error||'Gagal memuat data');
+  let r,txt,j;
+  try{r=await fetch(CONFIG.api+'?action=boards')}
+  catch(e){const er=new Error('Tidak bisa terhubung ke server data. Penyebab paling umum: akses penerapan Google belum "Siapa saja", atau ada ekstensi pemblokir yang aktif.');er.detail='fetch gagal ('+((e&&e.message)||e)+')';throw er}
+  txt=await r.text();
+  try{j=JSON.parse(txt)}
+  catch(e){const er=new Error('Server data membalas bukan data katalog. Biasanya akses penerapan Google belum "Siapa saja" atau penerapan perlu versi baru.');er.detail='HTTP '+r.status+'; awal balasan: '+txt.slice(0,90).replace(/\s+/g,' ');throw er}
+  if(!j.ok){const er=new Error(j.error||'Gagal memuat data');er.detail='balasan server ok=false';throw er}
   DB.boards=j.boards.map(b=>{if(!b.fotos||!b.fotos.length)b.fotos=[{t:'siang',u:null}];return b});
   DB.orders=j.blocked||[];
   applyCfg(j.config);
@@ -756,7 +759,7 @@ async function start(){
     const d=$('.demo');if(d)d.remove();
     app.innerHTML='<div class="empty">Memuat katalog...</div>';
     try{await loadPublic()}
-    catch(e){app.innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><div class="note bad">${esc(e.message)}</div><button class="btn block" id="rt">Coba lagi</button></div>`;$('#rt').onclick=start;return}
+    catch(e){app.innerHTML=`<div class="card" style="max-width:460px;margin:30px auto"><div class="note bad">${esc(e.message)}</div>${e.detail?`<div class="cap">Detail teknis: ${esc(e.detail)}</div>`:''}<div style="margin-top:12px"><button class="btn block" id="rt">Coba lagi</button></div></div>`;$('#rt').onclick=start;return}
     READY=true;
   }
   route();
